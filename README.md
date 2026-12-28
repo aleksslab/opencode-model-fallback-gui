@@ -38,17 +38,12 @@ config file.
 
 ## Requirements
 
-- OpenCode Desktop **2.2.5 or newer** (V2 GUI plugins and the
-  `gui-experimental` package export). Tested on 2.2.5 and 2.2.6.
+- OpenCode Desktop **2.6.7 or newer** (Psychoscript GUI plugins described by a
+  `plugin.toml` manifest). Older desktop versions that load a legacy Electron
+  `.cjs` bundle are not supported by 2.4.0.
 - At least two models already configured and connected in OpenCode.
-- [Bun](https://bun.sh) and [Vite](https://vite.dev) only if you build from source.
-
-The GUI plugin API is marked experimental and may change between desktop
-releases. On older 2.2.x builds the plugin normally still switches models, but
-the header badge or the paid-model confirmation can be missing. On a build
-without `ctx.dialogs.confirm`, models marked **Ask first** are skipped instead of
-switched silently. Without `ctx.dialogs.select`, the model picker is hidden and
-chain entries are typed by hand.
+- [Bun](https://bun.sh) only if you run the test suite. The plugin ships as
+  plain JavaScript and needs no build step.
 
 ## Install
 
@@ -75,7 +70,7 @@ Or add the package to `plugins` in the global `opencode.json(c)`:
 Pin a tag or a commit when you need a stable snapshot:
 
 ```jsonc
-"plugins": ["github:aleksslab/opencode-model-fallback-gui#v2.2.0"]
+"plugins": ["github:aleksslab/opencode-model-fallback-gui#v2.4.0"]
 ```
 
 Updates are not applied silently to unpinned Git packages; run
@@ -88,7 +83,7 @@ An agent that installs the plugin from outside this repository never sees
 `AGENTS.md`, and the plugin ships with an empty chain. Give it this task
 instead of "connect my plugin":
 
-> Install the OpenCode plugin `github:aleksslab/opencode-model-fallback-gui#v2.2.0`
+> Install the OpenCode plugin `github:aleksslab/opencode-model-fallback-gui#v2.4.0`
 > with `opencode plugin add` into the **global** `~/.config/opencode/opencode.json(c)`.
 > Never put it in a project config, and do not change any other key there.
 > Then run `opencode plugin list`, show me the lines you changed, and remind me to
@@ -106,7 +101,7 @@ If `opencode` is not on the PATH, add the entry to the global config by hand
    git clone https://github.com/aleksslab/opencode-model-fallback-gui.git
    ```
 
-   The built bundle is committed, so no build is required. For a private fork,
+   The plugin is plain JavaScript, so no build is required. For a private fork,
    use an account with access: SSH or HTTPS with a personal access token.
 
 2. Add the folder to the global `opencode.json(c)`:
@@ -127,8 +122,9 @@ If `opencode` is not on the PATH, add the entry to the global config by hand
      slashes.
 
    The folder must contain this repository's `package.json`, whose
-   `./gui-experimental` export points at `dist/gui-experimental.cjs`. Without a
-   `package.json`, the app looks for `gui-experimental.cjs` at the folder root.
+   `./gui-experimental` export points at `gui/plugin.toml`. OpenCode Desktop
+   resolves that export to the `gui/` Psychoscript plugin folder (manifest,
+   `init.js`, and `locales/`).
 
 3. Save the file. OpenCode reloads plugins on save; restart the desktop app if
    the plugin does not appear.
@@ -271,34 +267,34 @@ prevents loops and prevents a model from being retried immediately.
 ## Privacy
 
 The published defaults contain **no providers, models, patterns or API keys**.
-Your chain and patterns are stored locally by the desktop app (under
-`plugin.local-model-fallback.config`) and are never written into this repository.
-Model switching runs entirely through the connected app; the plugin does not call
+Your chain and patterns are stored locally by the desktop app (the plugin's
+global `config` store) and are never written into this repository. Model
+switching runs entirely through the connected app; the plugin does not call
 provider APIs or read credentials.
 
-## Build
+## Test
 
 ```sh
-bun install
-bun run build   # writes dist/gui-experimental.cjs
-bun run test    # engine tests, no desktop app needed
+bun run test    # engine + UI tests, no desktop app needed
 ```
 
-`dist/gui-experimental.cjs` is committed because `package.json` maps
-`./gui-experimental` to it. Rebuild and commit it after changing `src/gui.tsx`.
-
-`@opencode/plugin` and `effect` are provided by the desktop app at runtime. The
-bundle only requires `solid-js`, `solid-js/web`, `effect` and
-`@opencode/plugin/gui`.
+The tests load `gui/init.js` as a CommonJS module with mocked
+`@opencode/plugin`, `@opencode/ui` and every service the plugin uses, then drive
+the same event stream the desktop sidecar emits. No runtime dependencies are
+installed.
 
 ## Project layout
 
 ```
 index.js                  server-side entry (registers nothing)
-src/gui.tsx               settings page, fallback engine, i18n
-dist/gui-experimental.cjs built CJS bundle loaded by the app
-test/                     engine tests and bundle preparation
-vite.config.ts            GUI bundle build
+gui/plugin.toml           Psychoscript manifest (id, contract, store)
+gui/init.js               settings page, fallback engine, badge, log panel
+gui/locales/en.json       English catalog
+gui/locales/ru.json       Russian catalog
+test/harness.mjs          mock runtime (services, signals, ui nodes)
+test/engine.mjs           fallback engine behavior tests
+test/ui.mjs               settings page, badge, log panel and menu tests
+test/run.mjs              test runner
 ```
 
 ## License

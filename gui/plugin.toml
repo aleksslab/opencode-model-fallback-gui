@@ -1,0 +1,13 @@
+id = "local-model-fallback"
+name = "Model fallback"
+version = "2.4.0"
+contract = "1.23"
+description = "Switch the session to the next model when the active one fails or stops responding."
+entry = "init.js"
+capabilities = ["server-write"]
+authors = ["aleksslab"]
+homepage = "https://github.com/aleksslab/opencode-model-fallback-gui"
+
+[[stores]]
+name = "config"
+scope = "global"
